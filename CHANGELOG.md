@@ -6,6 +6,10 @@ This project follows the spirit of [Keep a Changelog](https://keepachangelog.com
 
 ## Unreleased
 
+### Security
+
+- Update ws to 8.23.2 and the locked cross-spawn dependency to 7.1.2.
+
 ### Changed
 
 - MCP and client guidance now allow concise results without a mandatory command transcript. Confirmation requirements are unchanged.

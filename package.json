@@ -31,7 +31,7 @@
     "js-beautify": "^1.15.4",
     "marked": "^14.1.4",
     "swagger-jsdoc": "^6.3.0",
-    "ws": "8.22.0"
+    "ws": "8.23.2"
   },
   "homepage": "https://github.com/Jhacarreiro/ai-server-commander#readme",
   "repository": {
