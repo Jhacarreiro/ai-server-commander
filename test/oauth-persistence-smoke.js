@@ -74,10 +74,10 @@ async function waitForServer() {
     throw new Error(fs.existsSync(logPath) ? fs.readFileSync(logPath, 'utf8') : 'server did not start');
 }
 
-async function startServer() {
+async function startServer(directory = root) {
     const output = fs.openSync(logPath, 'a');
     server = spawn(process.execPath, ['main.js'], {
-        cwd: root,
+        cwd: directory,
         env: {
             ...process.env,
             CONFIG_FILE_PATH: configPath,
@@ -110,7 +110,9 @@ function pkceChallenge(verifier) {
     assert.throws(() => new OAuthStore(corruptPath), /Unable to read OAuth state/);
     console.log('PASS corrupt OAuth state fails closed');
 
-    await startServer();
+    // For a release upgrade, issue the original grant with a separate installed checkout.
+    const previous = process.argv[2] === '--upgrade-from' ? path.resolve(process.argv[3]) : root;
+    await startServer(previous);
 
     let response = await request('POST', '/oauth/register', {
         body: {
@@ -234,6 +236,9 @@ function pkceChallenge(verifier) {
     console.log('PASS access token authorizes MCP before restart');
 
     await stopServer();
+    const settings = JSON.parse(fs.readFileSync(configPath, 'utf8'));
+    settings.messaging = { enabled: true, command: [process.execPath, path.join(root, 'test/fixtures/messaging.js'), path.join(temp, 'requests.jsonl')] };
+    fs.writeFileSync(configPath, JSON.stringify(settings));
     await startServer();
 
     response = await request('POST', '/mcp', {
@@ -241,7 +246,8 @@ function pkceChallenge(verifier) {
         body: { jsonrpc: '2.0', id: 2, method: 'tools/list', params: {} }
     });
     assert.strictEqual(response.status, 200, response.text);
-    console.log('PASS access token survives server restart');
+    assert.deepStrictEqual(response.body.result.tools.map(tool => tool.name), ['run_terminal_command']);
+    console.log('PASS existing access token survives restart with terminal access only');
 
     response = await request('POST', '/oauth/token', {
         body: {
@@ -255,7 +261,19 @@ function pkceChallenge(verifier) {
     const secondAccess = response.body.access_token;
     const secondRefresh = response.body.refresh_token;
     assert.ok(secondAccess && secondRefresh && secondRefresh !== firstRefresh);
-    console.log('PASS refresh token survives restart and rotates');
+    response = await request('POST', '/mcp', {
+        token: secondAccess,
+        body: { jsonrpc: '2.0', id: 4, method: 'tools/list', params: {} }
+    });
+    assert.strictEqual(response.status, 200);
+    assert.deepStrictEqual(response.body.result.tools.map(tool => tool.name), ['run_terminal_command']);
+    response = await request('POST', '/mcp', {
+        token: secondAccess,
+        body: { jsonrpc: '2.0', id: 5, method: 'tools/call', params: { name: 'messaging_status', arguments: {} } }
+    });
+    assert.strictEqual(response.body.error.code, -32602);
+    assert.ok(!fs.existsSync(path.join(temp, 'requests.jsonl')));
+    console.log('PASS refresh rotates the existing grant without adding messaging permissions');
 
     response = await request('POST', '/oauth/token', {
         body: {

@@ -76,6 +76,12 @@ record admission durably before transport and suppress repeats even after an
 ambiguous result. A provider receipt confirms submission only.
 
 Run `npm test -- messaging` to exercise the OAuth and MCP paths with an offline
-fixture. Disable the feature by setting `messaging.enabled` to false and restarting.
+fixture. To exercise a release upgrade, install dependencies in a separate trusted
+checkout of the previous release, then run
+`node test/oauth-persistence-smoke.js --upgrade-from /path/to/previous-checkout`
+from this checkout. The test starts both releases in turn with the same temporary
+OAuth store. It checks access, refresh, terminal-only permissions and revocation.
+
+Disable the feature by setting `messaging.enabled` to false and restarting.
 This hides the tools but does not revoke OAuth grants. Revoke existing grants if
 changing the provider or account.
