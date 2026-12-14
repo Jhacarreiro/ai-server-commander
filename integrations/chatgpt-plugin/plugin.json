@@ -11,7 +11,7 @@
       "interface": {
         "displayName": "AI Server Commander",
         "shortDescription": "Use your existing self-hosted terminal bridge",
-        "longDescription": "Run commands on a server you control. If enabled and authorized, read and search messages or preview and confirm direct sends through the same connection.",
+        "longDescription": "Run commands on a server you control. Choose message reading and direct send approval separately for each channel on the same connection.",
         "developerName": "AI Server Commander",
         "category": "Developer Tools",
         "capabilities": [

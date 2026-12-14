@@ -1,4 +1,5 @@
 const crypto = require('crypto');
+const { channels } = require('./messaging');
 const { getOAuthStore, hashSecret, safeEqualHash } = require('../serverModules/oauthStore');
 
 function positiveInteger(value, fallback) {
@@ -94,6 +95,38 @@ function issueTokenPair(store, clientId, sourceRecord, oldRefreshToken = null, a
         refresh_token: refreshToken,
         scope: sourceRecord.scope
     };
+}
+
+function messagingConsent() {
+    const rows = Object.entries(channels).map(([id, name]) => `
+<div class="permission">
+<strong>${name}</strong>
+<label><input name="message_read_${id}" type="checkbox" value="yes" checked autocomplete="off" aria-label="Read ${name}"> Read</label>
+<label>Send <select name="message_send_${id}" autocomplete="off" aria-label="Send on ${name}">
+<option value="off">Off</option>
+<option value="ask" selected>Ask every time</option>
+<option value="always">Always allow</option>
+</select></label>
+</div>`).join('');
+    return `<fieldset><legend>Message access</legend>
+<p>Read allows listing chats and searching private messages. Telegram uses the primary bot.</p>
+${rows}
+<p><strong>Ask every time</strong> requires a client that shows you the recipient and text before sending.
+<strong>Always allow</strong> lets this client send direct messages on that channel without asking again.</p>
+<p>These choices apply to this new connection. They do not revoke earlier grants or restrict shell access.</p>
+</fieldset>`;
+}
+
+function messagingGrant(body) {
+    // Defaults live only in the form. Missing or malformed choices grant no access.
+    const choices = {};
+    for (const id of Object.keys(channels)) {
+        const read = body['message_read_' + id] === 'yes';
+        const value = body['message_send_' + id];
+        const send = value === 'ask' || value === 'always' ? value : 'off';
+        if (read || send !== 'off') choices[id] = { read, send };
+    }
+    return Object.keys(choices).length ? { grantId: crypto.randomUUID(), channels: choices } : undefined;
 }
 
 function addOAuthRoutes(app, config) {
@@ -205,16 +238,21 @@ function addOAuthRoutes(app, config) {
             .filter(([key]) => fields.has(key))
             .map(([key, value]) => `<input type="hidden" name="${htmlEscape(key)}" value="${htmlEscape(value)}">`)
             .join('\n');
-        const messaging = config.messaging?.enabled === true ? `
-<fieldset><legend>Optional messaging tools</legend>
-<label><input name="message_read" value="yes" type="checkbox"> List chats and read or search private messages</label><br>
-<label><input name="message_send" value="yes" type="checkbox"> Prepare and send direct messages with explicit confirmation</label>
-<p>Only grant sending to a client that asks before each delivery. These choices control the messaging tools. Shell access still allows operations on this host.</p>
-</fieldset>` : '';
+        const messaging = config.messaging?.enabled === true ? messagingConsent() : '';
         res.setHeader('Content-Security-Policy', "frame-ancestors 'none'");
         return res.type('html').send(`<!doctype html>
-<html><head><meta charset="utf-8"><title>Authorize AI Server Commander</title></head>
-<body style="font-family: system-ui, sans-serif; max-width: 720px; margin: 48px auto; line-height: 1.45;">
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Authorize AI Server Commander</title>
+<style>
+* { box-sizing: border-box }
+body { font: 1rem/1.45 system-ui, sans-serif; max-width: 720px; padding: 0 16px; margin: 32px auto; overflow-wrap: anywhere }
+fieldset { min-width: 0; margin: 0 0 20px; border: 1px solid #bbb; border-radius: 8px }
+legend { font-weight: bold }
+.permission { display: grid; grid-template-columns: 1fr 1fr 2fr; gap: 8px; padding: 10px 0; border-top: 1px solid #ddd; align-items: center }
+select { font: inherit; padding: 4px }
+@media (max-width: 540px) { .permission { grid-template-columns: 1fr auto } .permission label:last-child { grid-column: 1 / -1 } }
+</style></head>
+<body>
 <h1>Authorize AI Server Commander</h1>
 <p>This connector can run shell commands on the configured host through the <code>run_terminal_command</code> MCP tool.</p>
 <p>Only approve this if you initiated the connection from a trusted MCP client.</p>
@@ -239,10 +277,7 @@ ${messaging}
         const scope = normalizeScope(body.scope);
         if (!scope) return res.status(400).send('The terminal scope is required.');
 
-        const read = body.message_read === 'yes';
-        const send = body.message_send === 'yes';
-        const messaging = config.messaging?.enabled === true && (read || send)
-            ? { read, send, grantId: crypto.randomUUID() } : undefined;
+        const messaging = config.messaging?.enabled === true ? messagingGrant(body) : undefined;
         const code = `code_${token()}`;
         store.setAuthCode(code, {
             client_id: body.client_id,

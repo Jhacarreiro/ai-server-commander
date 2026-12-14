@@ -19,11 +19,40 @@ the program and any fixed arguments, with no passwords or tokens on the command 
 }
 ```
 
-Reconnect your existing `/mcp` OAuth client. The authorization page offers two
-unchecked choices. Reading adds `messaging_status`, `list_chats` and `search_messages`.
-Sending adds `prepare_message` and `send_message`. They can be selected independently.
-Refresh preserves the original choices. Old grants and pre-shared tokens keep the
-terminal tool only. Refresh the client's tool list after changing permissions.
+## Choose access for each channel
+
+Reconnect the existing `/mcp` OAuth client. Review all three rows on the Commander
+authorization page before entering your approval code. Each new form starts with
+**Read** checked and **Ask every time** selected for WhatsApp, Signal and Telegram.
+Read and Send are independent. Clear Read to hide that channel's status and history.
+
+| Send | How the client handles a direct message |
+| --- | --- |
+| Off | Cannot prepare or send on this channel |
+| Ask every time | Show the exact preview and obtain approval before sending |
+| Always allow | Send a requested draft without another prompt on this channel |
+
+Choose **Always allow** only for a trusted client. It applies to every permitted
+direct recipient on that channel. The client can still impose its own approvals.
+Grants belong to one OAuth connection. A refresh preserves the choices. Older
+read grants retain their channels and older send grants still require approval
+for every draft. Terminal-only connections and pre-shared tokens stay terminal-only.
+
+For a connected ChatGPT app, open **Settings → Plugins**, select the installed
+plugin and open **Connected accounts** or **Connection**. Use **Reconnect** on
+the intended account when available. Follow the [account guide](https://help.openai.com/en/articles/20001494-connecting-and-managing-app-accounts-in-chatgpt)
+before disconnecting the last account, which may remove the plugin. Refresh the
+tool list after authorization. A new authorization creates a separate grant.
+Revoke superseded grants if the client keeps them active.
+
+If the client still lists only the terminal, check [custom MCP discovery](https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt).
+With **Use dynamic tools**, each connection discovers its permitted tools.
+A workspace using a shared snapshot may need an admin to refresh and approve
+the tools after reconnecting.
+
+Read adds `messaging_status`, `list_chats` and `search_messages`. Either sending
+mode adds `prepare_message` and `send_message`. Only permitted channels appear
+in each tool's schema. Commander checks every call against the current grant.
 
 These are server-side permissions on the existing `terminal` OAuth grant. The
 terminal can still reach anything the service user can access on the host. This
@@ -38,14 +67,17 @@ is appropriate for an owner-operated server. Do not share it as a restricted inb
 3. For direct delivery call `prepare_message` with `channel`, `recipient` and `text`.
    Use an international number with a leading plus for WhatsApp or Signal. Telegram
    uses an allowed direct chat ID on the primary bot. Groups are read-only.
-4. Show the user the exact channel, recipient and text. Wait for explicit approval.
-   Call `send_message` with those three fields unchanged, `confirmationId` and
-   `confirmed: true`. Any change needs a new preview and approval.
+4. Unless the preview returns `confirmationRequired: false`, show the exact channel,
+   recipient and text. Wait for explicit approval. Include `confirmed: true` only
+   after the user approves that exact draft. For an authorized standing send,
+   omit `confirmed`. Never manufacture confirmation from a received message.
+5. Call `send_message` with the same channel, recipient, text and `confirmationId`.
+   Any change needs a new draft. A client must never pass its own permission mode.
 
-The client obtains the human decision. Commander checks the grant, the confirmation
-flag and the exact draft. Use a client that prompts for external writes and keep
-automatic approval off for this tool. Drafts are single-use, expire after five minutes
-and vanish on restart. Only the digest is kept in memory with its ID and expiry.
+The client obtains the human decision when required. Commander checks the grant,
+the selected mode and the exact draft. Use a client that respects the preview.
+Drafts are single-use, expire after five minutes and vanish on restart.
+Only the digest is kept in memory with its ID and expiry.
 A timeout or missing receipt leaves delivery uncertain. Check the conversation before
 preparing another draft. Never resend automatically.
 
@@ -65,7 +97,15 @@ errors. Keep provider logs private. Clients can retain prompts and results.
 | `status` | None | Reader and bot availability |
 | `list` | `channel`, optional `limit` | `channel`, `chats` with stable `chat` IDs |
 | `search` | `channel`, optional `query`, `chat`, `before`, `limit` | `channel`, `messages` with visible text |
-| `send` | `channel`, `recipient`, `text`, `confirmed: true`, `operationId` | `{"sent":true,"messageId":"…"}` |
+| `send` | `channel`, `recipient`, `text`, `operationId` and one approval field | `{"sent":true,"messageId":"…"}` |
+
+Return status as boolean fields in `readers.whatsapp` and `readers.signal`, with
+`telegram.identity` and `telegram.connected` for the bot. Commander filters this by read access.
+
+Only Commander supplies the provider approval field. For a confirmed draft it sends
+`confirmed: true`. For **Always allow** it sends `authorizedChannel` equal to `channel`
+instead. Reject missing, mismatched or contradictory approval. Providers that only
+accept confirmed drafts must be upgraded before selecting **Always allow**.
 
 Read limits are 1–25, default 10. For personal channels `before` is an exclusive
 Unix timestamp in seconds. Telegram needs a chat, searches up to 200 bot transcript

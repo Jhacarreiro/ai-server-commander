@@ -12,7 +12,8 @@ if (payload.query === 'too large') {
 } else if (payload.action === 'send') {
     console.log(JSON.stringify({ sent: true, messageId: 'fixture' }));
 } else if (payload.action === 'status') {
-    console.log(JSON.stringify({ readers: { signal: true, whatsapp: false } }));
+    console.log(JSON.stringify({ readers: { signal: true, whatsapp: false },
+        telegram: { identity: 'primary bot', connected: true } }));
 } else {
     console.log(JSON.stringify({ channel: payload.channel, [payload.action === 'list' ? 'chats' : 'messages']: [] }));
 }
