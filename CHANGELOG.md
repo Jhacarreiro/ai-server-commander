@@ -16,7 +16,7 @@ This project follows the spirit of [Keep a Changelog](https://keepachangelog.com
 
 ### Added
 
-- Optional chat listing, history search and confirmed direct messages on the existing MCP endpoint. Owners can grant reading and sending separately when a local provider is configured.
+- Optional chat listing, history search and direct messages on the existing MCP endpoint. Each channel has its own Read switch and Off, Ask every time or Always allow for sending. Existing grants keep their original permissions.
 - Portable ChatGPT plugin client package with OAuth MCP wiring and terminal workflow skill; uses the existing Commander service without changing its execution policy.
 
 
