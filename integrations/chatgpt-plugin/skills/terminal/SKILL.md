@@ -7,7 +7,7 @@ description: Use an existing AI Server Commander MCP connection for short, verif
 
 Use the existing `commander` MCP connection and its `run_terminal_command` tool. Do not install another terminal daemon, change the host's configuration, or bypass its existing authentication and server policies.
 
-- Show the exact command or script being executed and report the actual output, exit status, timeout and blocked/interrupted flags. Do not treat a submitted command as a successful execution.
+- Summarize relevant results. Include commands, output or exit codes when useful or requested. Report timeouts, blocking, interruptions and truncation when present. Do not treat a submitted command as a successful execution.
 - For a one-line command send `command` (mode `inline`). For multi-line instructions send `script` (mode `script`). Supply `cwd`, `timeoutMs` and `maxOutputChars` as needed.
 - Prefer short, bounded diagnostics. If a command may exceed the remote execution limit, divide it into verifiable steps rather than launching an uncontrolled background job.
 - Preserve the server's existing authorization rules. A plugin does not grant extra privileges; user instructions must still respect applicable restrictions and protected paths.

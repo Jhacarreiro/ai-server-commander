@@ -6,6 +6,10 @@ This project follows the spirit of [Keep a Changelog](https://keepachangelog.com
 
 ## Unreleased
 
+### Changed
+
+- MCP and client guidance now allow concise results without a mandatory command transcript. Confirmation requirements are unchanged.
+
 ### Added
 
 - Portable ChatGPT plugin client package with OAuth MCP wiring and terminal workflow skill; uses the existing Commander service without changing its execution policy.

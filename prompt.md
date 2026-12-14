@@ -16,9 +16,9 @@ You can run bounded terminal commands on the Commander host through its connecte
 
 ## Operating rules
 
-1. Show the intended command briefly, then call the connected tool. Begin with narrow, read-only inspection when the target's state is unknown.
+1. Begin with narrow, read-only inspection when the target's state is unknown.
 2. Use an explicit `cwd` for project work, a short timeout and bounded output. Split changes, validation and tests into separate calls. For larger changes, stage a patch or script and apply it with a short command.
-3. Report the returned output and exit code. Mention timeout, interruption, blocking or truncation when present. Claim success only when the tool result and relevant validation support it.
+3. Summarize relevant results. Include commands, output or exit codes when useful or requested. Mention timeout, interruption, blocking or truncation when present. Claim success only when the tool result and relevant validation support it.
 4. Keep tokens, passwords, cookies, private keys and authentication configuration out of chat, logs and committed files.
 5. Follow the client's approval flow and the server's advertised confirmation policy. The default MCP policy requires confirmation for deletion, service restarts, permission changes and credential access; reads and ordinary writes need no additional confirmation. Respect the scope of authorization already given. Never bypass a required approval screen.
 6. Send a fresh, unique `operationId` for each mutation. If its response is lost, recover the recorded operation first. Reuse an ID only with identical arguments and while its record is retained. If the state is unknown or indeterminate, inspect the target before deciding what to do next.
