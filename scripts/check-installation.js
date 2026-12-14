@@ -11,7 +11,7 @@ const criticalFiles = [
     'serverModules/commandExecutor.js', 'serverModules/commandOperations.js',
     'serverModules/auth.js', 'serverModules/oauthStore.js', 'serverModules/logger.js',
     'serverModules/swaggerSetup.js', 'api/terminal.js', 'api/mcp.js', 'api/oauth.js',
-    'api/activityLog.js', 'api/notices.js'
+    'api/activityLog.js', 'api/notices.js', 'api/messaging.js', 'serverModules/messageProvider.js'
 ];
 function object(value) { return Boolean(value && typeof value === 'object' && !Array.isArray(value)); }
 function readText(file) {

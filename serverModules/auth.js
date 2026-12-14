@@ -1,5 +1,5 @@
 const crypto = require('crypto');
-const { validateAccessToken, protectedResourceMetadataUrl, expectedResource } = require('../api/oauth');
+const { accessGrant, protectedResourceMetadataUrl, expectedResource } = require('../api/oauth');
 
 function safeEqual(a, b) {
     const left = Buffer.from(String(a ?? ''));
@@ -41,7 +41,7 @@ module.exports = (log, config) => ((req, res, next) => {
         const queryToken = req.query && typeof req.query.token === 'string' ? req.query.token : undefined;
         const expectedMcpToken = config.mcpToken || config.authToken;
         // Pre-shared MCP token: accept query (?token=) OR standard Authorization: Bearer.
-        // OAuth access tokens remain supported via validateAccessToken below.
+        // OAuth access tokens remain supported via accessGrant below.
         if (queryToken && safeEqual(queryToken, expectedMcpToken)) {
             next();
             return;
@@ -50,7 +50,9 @@ module.exports = (log, config) => ((req, res, next) => {
             next();
             return;
         }
-        if (bearerToken && validateAccessToken(bearerToken, expectedResource(config, req), config)) {
+        const grant = isBearerScheme && bearerToken && accessGrant(bearerToken, expectedResource(config, req), config);
+        if (grant) {
+            req.messaging = grant.messaging;
             next();
             return;
         }

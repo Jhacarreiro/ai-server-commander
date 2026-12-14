@@ -54,6 +54,7 @@ The longer-term direction is broader than terminal access: Commander should rema
 - Lightweight activity logs and scoped notices.
 - Generated OpenAPI document at `/openapi.json`.
 - Remote MCP endpoint at `/mcp`.
+- [Optional messaging tools](./docs/messaging.md) on that same connection for hosts with an existing local provider.
 - OAuth discovery, dynamic client registration, authorization code + PKCE, access tokens and refresh tokens.
 - MCP tool title, input/output schemas, risk annotations, OAuth security schemes and structured content.
 - Backward-compatible legacy REST endpoint for existing Custom GPT Actions.
@@ -195,6 +196,7 @@ multiple languages and quoting layers inside an inline `-c` command.
 | `productionDomain` | Yes | Exact public origin, such as `https://commander.example.com`. Required for correct remote OAuth metadata behind a proxy. |
 | `authToken` | Yes | Bearer token for REST and approval code for the built-in OAuth consent page. |
 | `confirmationPolicy` | No | Per-category human-confirmation policy advertised to MCP clients. Defaults: `read=false`, `write=false`; `delete`, `restart`, `permissions`, `credentials` = `true`. |
+| `messaging` | No | [Local provider command](./docs/messaging.md) for opt-in OAuth messaging. Disabled by default. |
 | `mcpToken` | No | Separate pre-shared token for MCP clients that support token auth. Falls back to `authToken` when omitted. |
 
 `config.json` contains secrets and is ignored by Git. Keep it mode `600` and never paste it into issues or logs.

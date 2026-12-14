@@ -80,6 +80,7 @@ function issueTokenPair(store, clientId, sourceRecord, oldRefreshToken = null, a
         client_id: clientId,
         resource: sourceRecord.resource,
         scope: sourceRecord.scope,
+        ...(sourceRecord.messaging && { messaging: sourceRecord.messaging }),
         expires_at: now + ACCESS_TOKEN_TTL_SECONDS * 1000
     };
     const refreshRecord = { ...accessRecord, expires_at: now + REFRESH_TOKEN_TTL_MS };
@@ -197,17 +198,30 @@ function addOAuthRoutes(app, config) {
         if (!q.code_challenge || q.code_challenge_method !== 'S256') return res.status(400).send('PKCE S256 is required.');
         if (!normalizeScope(q.scope)) return res.status(400).send('The terminal scope is required.');
 
+        // Never reflect client-supplied permissions or approval fields into this form.
+        const fields = new Set(['client_id', 'redirect_uri', 'response_type', 'code_challenge',
+            'code_challenge_method', 'state', 'scope', 'resource']);
         const hidden = Object.entries(q)
+            .filter(([key]) => fields.has(key))
             .map(([key, value]) => `<input type="hidden" name="${htmlEscape(key)}" value="${htmlEscape(value)}">`)
             .join('\n');
+        const messaging = config.messaging?.enabled === true ? `
+<fieldset><legend>Optional messaging tools</legend>
+<label><input name="message_read" value="yes" type="checkbox"> List chats and read or search private messages</label><br>
+<label><input name="message_send" value="yes" type="checkbox"> Prepare and send direct messages with explicit confirmation</label>
+<p>Only grant sending to a client that asks before each delivery. These choices control the messaging tools. Shell access still allows operations on this host.</p>
+</fieldset>` : '';
+        res.setHeader('Content-Security-Policy', "frame-ancestors 'none'");
         return res.type('html').send(`<!doctype html>
 <html><head><meta charset="utf-8"><title>Authorize AI Server Commander</title></head>
 <body style="font-family: system-ui, sans-serif; max-width: 720px; margin: 48px auto; line-height: 1.45;">
 <h1>Authorize AI Server Commander</h1>
 <p>This connector can run shell commands on the configured host through the <code>run_terminal_command</code> MCP tool.</p>
 <p>Only approve this if you initiated the connection from a trusted MCP client.</p>
+<p>Client: <bdi>${htmlEscape(client.client_name)}</bdi><br>Redirect: <bdi>${htmlEscape(q.redirect_uri)}</bdi></p>
 <form method="post" action="/oauth/authorize">
 ${hidden}
+${messaging}
 <label>Approval code<br><input name="approval_code" type="password" autocomplete="one-time-code" style="width: 100%; font-size: 18px; padding: 8px;"></label>
 <p><button type="submit" style="font-size: 18px; padding: 8px 16px;">Authorize</button></p>
 </form>
@@ -225,6 +239,10 @@ ${hidden}
         const scope = normalizeScope(body.scope);
         if (!scope) return res.status(400).send('The terminal scope is required.');
 
+        const read = body.message_read === 'yes';
+        const send = body.message_send === 'yes';
+        const messaging = config.messaging?.enabled === true && (read || send)
+            ? { read, send, grantId: crypto.randomUUID() } : undefined;
         const code = `code_${token()}`;
         store.setAuthCode(code, {
             client_id: body.client_id,
@@ -232,6 +250,7 @@ ${hidden}
             code_challenge: body.code_challenge,
             resource: body.resource || mcpUrl(config, req),
             scope,
+            ...(messaging && { messaging }),
             expires_at: Date.now() + AUTH_CODE_TTL_MS
         });
 
@@ -285,7 +304,7 @@ ${hidden}
     });
 }
 
-function validateAccessToken(accessToken, expectedResource, config) {
+function accessGrant(accessToken, expectedResource, config) {
     const store = getOAuthStore(config);
     const record = store.getAccessToken(accessToken);
     if (!record) return false;
@@ -294,7 +313,11 @@ function validateAccessToken(accessToken, expectedResource, config) {
         return false;
     }
     if (expectedResource && record.resource && record.resource !== expectedResource) return false;
-    return record.scope === SUPPORTED_SCOPE;
+    return record.scope === SUPPORTED_SCOPE ? record : false;
+}
+
+function validateAccessToken(accessToken, expectedResource, config) {
+    return Boolean(accessGrant(accessToken, expectedResource, config));
 }
 
 function protectedResourceMetadataUrl(config, req) {
@@ -306,6 +329,7 @@ function expectedResource(config, req) {
 }
 
 module.exports = {
+    accessGrant,
     addOAuthRoutes,
     expectedResource,
     protectedResourceMetadataUrl,
