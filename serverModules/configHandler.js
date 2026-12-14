@@ -89,6 +89,17 @@ function validateConfig(input) {
         throw new Error('LocalTunnel support was removed. Set useLocalTunnel to false, configure productionDomain, and deploy behind a maintained HTTPS reverse proxy or tunnel.');
     }
 
+    if (input.messaging !== undefined) {
+        const { enabled, command } = input.messaging ?? {};
+        if (typeof enabled !== 'boolean' || (enabled && (
+            !Array.isArray(command) || !command.length || command.length > 64 ||
+            !command.every(s => typeof s === 'string' && s.length <= 4096 && !s.includes('\0')) ||
+            !path.isAbsolute(command[0])
+        ))) {
+            throw new Error('messaging requires a boolean enabled flag and, when enabled, an absolute executable and fixed arguments in command.');
+        }
+    }
+
     const authToken = String(input.authToken || '').trim();
     if (REJECTED_PLACEHOLDER_TOKENS.has(authToken)) {
         throw new Error('authToken must not be a documented example placeholder; generate a real random secret (for example: openssl rand -hex 32).');

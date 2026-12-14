@@ -16,6 +16,7 @@ This project follows the spirit of [Keep a Changelog](https://keepachangelog.com
 
 ### Added
 
+- Optional chat listing, history search and confirmed direct messages on the existing MCP endpoint. Owners can grant reading and sending separately when a local provider is configured.
 - Portable ChatGPT plugin client package with OAuth MCP wiring and terminal workflow skill; uses the existing Commander service without changing its execution policy.
 
 
